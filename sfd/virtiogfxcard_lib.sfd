@@ -1,0 +1,13 @@
+* SPDX-License-Identifier: MPL-2.0
+* Standard Picasso96 card vectors.
+==id $Id: virtiogfxcard_lib.sfd $
+==base _VirtioGfxCardBase
+==basetype struct Library *
+==libname virtiogfx.card
+==include <exec/types.h>
+==include <boardinfo.h>
+==bias 30
+==public
+BOOL FindCard(struct BoardInfo *board,char **toolTypes) (a0,a1)
+BOOL InitCard(struct BoardInfo *board,char **toolTypes) (a0,a1)
+==end
