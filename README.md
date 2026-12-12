@@ -4,7 +4,7 @@ VirtIO GPU 2D scanout for QEMU's `virtio-vga` and `virtio-gpu-pci` (PCI `1af4:10
 
 | Target | Status |
 | --- | --- |
-| AmigaOS 3.x | Picasso96 card builds. Workbench testing pending. |
+| AmigaOS 3.x | 32-bit Workbench verified in QEMU. Passed the p96cts solid-line test. |
 | AmigaOS 4.x | Native PPC transport and scanout archive. PCI and RTG integration pending. |
 
 The 68k driver uses the first enabled output at its EDID timing, 32-bit direct colour and Picasso96 software drawing.

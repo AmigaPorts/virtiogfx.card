@@ -108,6 +108,13 @@ def exercise(root, command):
                     assert f.readline().strip() == b'255'
                     pixels = f.read()
                 expected = bg[2::-1] * (size[0] - w) + fg[2::-1] * w
+                # Some QEMU versions include the RGB24 surface's row
+                # padding in PPM output when the display width is odd.
+                row_size = len(expected)
+                if len(pixels) != row_size * size[1]:
+                    stride = (row_size + 3) & ~3
+                    assert len(pixels) == stride * size[1]
+                    pixels = b''.join(pixels[i:i + row_size] for i in range(0, len(pixels), stride))
                 assert pixels[:len(expected)] == expected, (pixels[:12], expected[:12])
                 assert pixels[-len(expected):] == expected
                 assert not any(pixels[len(expected):-len(expected)])
