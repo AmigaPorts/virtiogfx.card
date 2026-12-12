@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #include "hardware.h"
-#include "queue.h"
 
 #include <libraries/pcitags.h>
 #define __NOLIBBASE__
@@ -112,17 +111,12 @@ static bool publish(void* context, const struct GpuBuffer* memory)
     return true;
 }
 
-static bool collect(void* context, const struct GpuBuffer* queue)
+static bool collect(void* context, const struct GpuBuffer* memory)
 {
     struct VirtioCard* card = context;
     struct ExecBase* SysBase = card->exec;
 
-    // The device owns these lines. Invalidate the used ring while polling
-    // and the response after the device publishes its new used index.
-    CacheClearE(queue->data + GPU_CTRL_USED, GPU_QUEUE_ALIGN, CACRF_ClearD);
-    if (load16(queue->data + GPU_CTRL_USED + 2) == card->gpu.index) {
-        CacheClearE(queue->data + GPU_CTRL_RESPONSE, GPU_QUEUE_BYTES - GPU_CTRL_RESPONSE, CACRF_ClearD);
-    }
+    CacheClearE(memory->data, memory->size, CACRF_ClearD);
     return true;
 }
 

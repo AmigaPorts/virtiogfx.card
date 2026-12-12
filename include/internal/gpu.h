@@ -29,6 +29,7 @@ struct GpuBus {
     void (*write)(void* context, uintptr_t address, unsigned width, uint32_t value);
     bool (*enableMaster)(void* context);
     bool (*publish)(void* context, const struct GpuBuffer* buffer);
+    // Refresh only the device-written subrange of the published queue.
     bool (*collect)(void* context, const struct GpuBuffer* buffer);
     void (*finish)(void* context, const struct GpuBuffer* buffer);
 };

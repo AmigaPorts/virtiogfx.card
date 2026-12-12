@@ -316,20 +316,28 @@ const uint8_t* gpuSubmit(struct Gpu* gpu, uint32_t length, uint32_t response_typ
     gpu->queue_pending = true;
     gpu->io.write(gpu->io.context, gpu->notify, 2, 0);
 
+    const struct GpuBuffer ring = {used, queue->bus + GPU_CTRL_USED, GPU_QUEUE_ALIGN};
+    const struct GpuBuffer reply = {response, queue->bus + GPU_CTRL_RESPONSE, GPU_QUEUE_BYTES - GPU_CTRL_RESPONSE};
+
     for (unsigned i = 0; i < 1000000; ++i) {
-        if (!gpu->io.collect(gpu->io.context, queue)) {
+        if (!gpu->io.collect(gpu->io.context, &ring)) {
             return NULL;
         }
 
+        // Use the same observation to decide both completion and whether
+        // to refresh the response. The device can advance at any time.
         uint16_t index = load16(used + 2);
         if (index == (uint16_t)(gpu->index - 1)) {
             continue;
         }
 
         orderDma();
-        if (index != gpu->index || load32(used + 4 + 8 * slot) != 0 || load32(used + 8 + 8 * slot) != response_length ||
-            load32(response) != response_type || !(load32(response + 4) & 1) || load32(response + 8) != gpu->fence ||
-            load32(response + 12)) {
+        if (index != gpu->index || load32(used + 4 + 8 * slot) != 0 || load32(used + 8 + 8 * slot) != response_length) {
+            return NULL;
+        }
+
+        if (!gpu->io.collect(gpu->io.context, &reply) || load32(response) != response_type ||
+            !(load32(response + 4) & 1) || load32(response + 8) != gpu->fence || load32(response + 12)) {
             return NULL;
         }
 
