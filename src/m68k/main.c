@@ -17,6 +17,7 @@
 #include <proto/exec.h>
 #include <proto/graphics.h>
 #include <proto/pcie.h>
+#include <proto/timer.h>
 
 LONG __attribute__((used, section(".text.entry"))) doNotExecute(void)
 {
@@ -165,7 +166,12 @@ static void displayTask(void)
     if (timer && !OpenDevice(TIMERNAME, UNIT_MICROHZ, &timer->tr_node, 0)) {
         const struct GpuTiming* mode = &card->timing;
         ULONG interval = ((uint64_t)mode->htotal * mode->vtotal * 1000000) / mode->clock_hz;
+        struct Device* TimerBase = timer->tr_node.io_Device;
+        struct EClockVal clock;
+        ULONG frequency = ReadEClock(&clock);
 
+        card->timer = TimerBase;
+        card->refresh_ticks = ((uint64_t)frequency * interval + 999999) / 1000000;
         card->ready = TRUE;
         Signal(card->creator, card->signal);
 
@@ -189,6 +195,7 @@ static void displayTask(void)
         }
         // An unconfirmed reset retains ownership and every DMA allocation.
         gpuReset(&card->gpu);
+        card->timer = NULL;
         CloseDevice(&timer->tr_node);
     }
 
@@ -264,6 +271,43 @@ static BOOL setDisplay(struct BoardInfo* board asm("a0"), BOOL enabled asm("d0")
     card->enabled = !!enabled;
     notifyDisplay(card);
     return TRUE;
+}
+
+static BOOL sampleClock(struct VirtioCard* card, struct EClockVal* clock)
+{
+    struct ExecBase* SysBase = card->exec;
+
+    // Keep the worker from closing its device during this single read.
+    Forbid();
+    struct Device* TimerBase = card->timer;
+    if (TimerBase) {
+        ReadEClock(clock);
+    }
+    Permit();
+
+    return TimerBase != NULL;
+}
+
+static void waitSync(struct BoardInfo* board asm("a0"), BOOL end asm("d0"))
+{
+    struct VirtioCard* card = (APTR)board->CardData[0];
+    struct EClockVal clock;
+    if (end || !sampleClock(card, &clock)) {
+        return;
+    }
+
+    // VirtIO reports no retrace status. P96 specifies a best-effort delay,
+    // even during a mode switch when the scanout task cannot run.
+    ULONG start = clock.ev_lo;
+    while (sampleClock(card, &clock) && clock.ev_lo - start < card->refresh_ticks) {
+    }
+}
+
+static BOOL syncState(struct BoardInfo* board asm("a0"), BOOL expected asm("d0"))
+{
+    (void)board;
+    // P96's defined response when the hardware lacks a retrace indicator.
+    return expected;
 }
 
 static void setGeometry(struct BoardInfo* board asm("a0"), struct ModeInfo* mode asm("a1"), BOOL border asm("d0"))
@@ -461,6 +505,8 @@ static BOOL initCard(struct BoardInfo* board asm("a0"), char** tooltypes asm("a1
     board->ResolvePixelClock = resolveClock;
     board->GetPixelClock = getClock;
     board->SetClock = setClock;
+    board->WaitVerticalSync = waitSync;
+    board->GetVSyncState = syncState;
 
     CopyMem("P96-0:", resolution->P96ID, sizeof(resolution->P96ID));
     resolution->P96ID[4] += board->BoardNum;

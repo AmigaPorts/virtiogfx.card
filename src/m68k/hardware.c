@@ -44,10 +44,12 @@ static uintptr_t mapBar(void* context, unsigned bar, uint32_t offset, uint32_t l
             return 0;
         }
 
-        ULONG bus = (ULONG)pci_logic_to_physic_addr((APTR)address, card->device);
-        if (!bus || !(card->bars[bar] = ObtainPCIRegion(card->device, bus, size))) {
+        // PRM_MemoryAddr returns the CPU mapping. The bus address of a
+        // 64-bit BAR need not fit the 32-bit ObtainPCIRegion interface.
+        if (size - 1 > ~0UL - address) {
             return 0;
         }
+        card->bars[bar] = (UBYTE*)address;
         card->lengths[bar] = size;
     }
 
@@ -168,10 +170,8 @@ BOOL closeHardware(struct VirtioCard* card)
     }
 
     for (unsigned i = 0; i < 6; ++i) {
-        if (card->bars[i]) {
-            ReleasePCIRegion(card->device, card->bars[i]);
-            card->bars[i] = NULL;
-        }
+        card->bars[i] = NULL;
+        card->lengths[i] = 0;
     }
 
     pci_write_config_word(PCI_COMMAND, card->saved_command, card->device);

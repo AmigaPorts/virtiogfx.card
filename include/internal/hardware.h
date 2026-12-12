@@ -22,6 +22,8 @@ struct VirtioCard {
     struct BoardInfo* board;
     struct Task task;
     struct Task* creator;
+    struct Device* timer;
+    ULONG refresh_ticks;
     ULONG signal;
     ULONG stack[2048];
     ULONG offset, pitch;
