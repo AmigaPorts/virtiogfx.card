@@ -19,7 +19,45 @@ target_include_directories(virtiogfx_core PRIVATE include/internal)
 target_compile_options(virtiogfx_core PRIVATE -O2 -ffreestanding -fno-common -Wall -Wextra -Werror)
 
 if(AMIGAOS4)
-    target_compile_options(virtiogfx_core PRIVATE -msdata=none)
+    target_sources(virtiogfx_core PRIVATE src/os4/dma.c src/os4/mode.c src/os4/scanout.c src/os4/board.c)
+    target_compile_options(virtiogfx_core PRIVATE -msdata=none -fno-pic -fno-unwind-tables -fno-asynchronous-unwind-tables)
+
+    option(VIRTIOGPU_OS4_DIAGNOSTIC "Build the pre-DOS VirtIO scanout diagnostic" OFF)
+    option(VIRTIOGPU_OS4_CARD "Build the native Picasso96 Kickstart module" OFF)
+    if((VIRTIOGPU_OS4_DIAGNOSTIC OR VIRTIOGPU_OS4_CARD) AND NOT TARGET pcie)
+        CPMGetPackage(pcie.library)
+    endif()
+
+    if(TARGET pcie)
+        target_sources(virtiogfx_core PRIVATE src/os4/pci.c)
+        target_link_libraries(virtiogfx_core PRIVATE pcie)
+    endif()
+
+    function(add_virtio_module target source)
+        add_executable(${target} ${source})
+        target_include_directories(${target} PRIVATE include/internal)
+        target_link_libraries(${target} PRIVATE virtiogfx_core gcc)
+        target_compile_options(${target} PRIVATE -O2 -ffreestanding -fno-common -fno-pic -msdata=none
+            -fno-unwind-tables -fno-asynchronous-unwind-tables -Wall -Wextra -Werror)
+        target_link_options(${target} PRIVATE -nostdlib -nostartfiles -Wl,--emit-relocs,-e,0
+            -Wl,-T${CMAKE_CURRENT_SOURCE_DIR}/src/os4/module.lds)
+        set_target_properties(${target} PROPERTIES LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/os4/module.lds)
+    endfunction()
+
+    if(VIRTIOGPU_OS4_DIAGNOSTIC)
+        add_virtio_module(VirtioGpuTest.kmod src/os4/diagnostic.c)
+    endif()
+
+    if(VIRTIOGPU_OS4_CARD)
+        add_virtio_module(virtiogfx.card src/os4/resident.c)
+        target_compile_definitions(virtiogfx.card PRIVATE
+            VERSION_STRING="${VERSTRING}"
+            LIBRARY_VERSION=${PROJECT_VERSION_MAJOR}
+            LIBRARY_REVISION=${PROJECT_VERSION_MINOR}
+            LIBRARY_NAME="${PROJECT_NAME}"
+        )
+        install(TARGETS virtiogfx.card DESTINATION Kickstart)
+    endif()
     return()
 endif()
 

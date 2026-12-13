@@ -5,11 +5,14 @@ VirtIO GPU 2D scanout for QEMU's `virtio-vga` and `virtio-gpu-pci` (PCI `1af4:10
 | Target | Status |
 | --- | --- |
 | AmigaOS 3.x | 32-bit Workbench verified in QEMU. Passed the p96cts solid-line test. |
-| AmigaOS 4.x | Native PPC transport and scanout archive. PCI and RTG integration pending. |
+| AmigaOS 4.1 FE Classic | Native PPC driver verified with 32-bit Workbench at 640×480 and 1280×800 on a single `virtio-vga`. |
 
-The 68k driver uses the first enabled output at its EDID timing, 32-bit direct colour and Picasso96 software drawing.
-Install in `LIBS:Picasso96/`, set `BOARDTYPE=virtiogfx` on a Picasso96 monitor and install `pcie.library` 2.0 or later.
-[**P96Modes**](https://github.com/AmigaPorts/P96Modes) can read `ENV:P96-VirtIO-<unit>.edid`.
+Both drivers use the first enabled output at its EDID timing, 32-bit direct colour and Picasso96 software drawing.
+The PPC driver also offers 8-bit indexed colour when it can allocate a separate 32-bit conversion buffer.
+Set `BOARDTYPE=virtiogfx` on the Picasso96 monitor and install the matching `pcie.library` 2.0 or later.
+
+- **68k** — Install in `LIBS:Picasso96/`. [P96Modes](https://github.com/AmigaPorts/P96Modes) can read `ENV:P96-VirtIO-<unit>.edid`.
+- **PPC** — Install in `SYS:Kickstart/` and add `MODULE Kickstart/virtiogfx.card` to the active Kicklayout.
 
 ## Build
 
@@ -21,12 +24,16 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-In `amigadev/crosstools:ppc-amigaos`
+In `amigadev/crosstools:ppc-amigaos`, set `SDK` to the directory containing the OS4 source checkouts.
+The current CPM pins support the core archive only.
 
 ```sh
 cmake -S . -B build-ppc -DPPC_CRT=custom -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_TOOLCHAIN_FILE=/opt/ppc-amigaos/lib/ppc-amigaos.cmake
-cmake --build build-ppc --target virtiogfx_core
+    -DCMAKE_TOOLCHAIN_FILE=/opt/ppc-amigaos/lib/ppc-amigaos.cmake \
+    -DVIRTIOGPU_OS4_CARD=ON -DCPM_pcie.library_SOURCE="$SDK/pcie.library" \
+    -DCPM_interrupt.library_SOURCE="$SDK/interrupt.library" \
+    -DCPM_devicetree.resource_SOURCE="$SDK/devicetree.resource"
+cmake --build build-ppc --target virtiogfx.card
 ```
 
 ## Sources
