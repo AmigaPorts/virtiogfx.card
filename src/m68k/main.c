@@ -106,6 +106,10 @@ static BOOL findCard(struct BoardInfo* board asm("a0"), char** tooltypes asm("a1
 
     struct Library* PCIEBase = OpenLibrary("pcie.library", 2);
     if (!PCIEBase) {
+        PCIEBase = OpenLibrary("bcmpcie.library", 2);
+    }
+
+    if (!PCIEBase) {
         return FALSE;
     }
 
